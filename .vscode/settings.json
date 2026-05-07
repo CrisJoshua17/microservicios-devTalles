@@ -1,0 +1,6 @@
+{
+    "java.debug.settings.onBuildFailureProceed": true,
+    "search.followSymlinks": false,
+    "search.useIgnoreFiles": true,
+    "git.autorefresh": false
+}

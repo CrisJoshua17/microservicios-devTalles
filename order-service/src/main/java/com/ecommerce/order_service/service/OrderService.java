@@ -1,0 +1,20 @@
+package com.ecommerce.order_service.service;
+
+import java.util.List;
+
+import com.ecommerce.order_service.dto.OrderRequest;
+import com.ecommerce.order_service.dto.OrderResponse;
+import java.util.concurrent.CompletableFuture;
+
+public interface OrderService {
+    
+    CompletableFuture<OrderResponse> placeOrder(OrderRequest orderRequest, String userId); // Create
+
+    // List<OrderResponse> getAllOrders(); // Read All
+
+    List<OrderResponse> getOrders(String userId, boolean isAdmin); // Read All xuserid
+
+    OrderResponse getOrderById(Long id); // Read One
+
+    void deleteOrder(Long id); // Delete
+}
