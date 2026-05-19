@@ -25,7 +25,7 @@ public class OrderController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public CompletableFuture<OrderResponse> placeOrder(@Valid @RequestBody OrderRequest orderRequest,
+    public OrderResponse placeOrder(@Valid @RequestBody OrderRequest orderRequest,
             @AuthenticationPrincipal Jwt jwt) {
         return orderService.placeOrder(orderRequest, jwt.getSubject());
     }

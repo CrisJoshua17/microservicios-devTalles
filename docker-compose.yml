@@ -41,6 +41,19 @@ services:
     depends_on:
       - keycloak-db
 
+  # 3. RabbitMQ Service
+  rabbitmq:
+    image: rabbitmq:4.1-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672" # Puerto para comunicación entre microservicios
+      - "15672:15672" # Puerto para la consola de gestión web
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq # <--- ¡La persistencia!     
+
   order-db:
     image: postgres:16-alpine
     container_name: order-db
@@ -70,3 +83,4 @@ volumes:
   inventory_data: # Declaramos el volumen persistente
   order_data: # Declaramos el volumen persistente
   keycloak_data: # Volumen para la base de datos de Keycloak
+  rabbitmq_data: # Volumen para RabbitMQ

@@ -7,8 +7,8 @@ import com.ecommerce.order_service.dto.OrderResponse;
 import java.util.concurrent.CompletableFuture;
 
 public interface OrderService {
-    
-    CompletableFuture<OrderResponse> placeOrder(OrderRequest orderRequest, String userId); // Create
+
+    OrderResponse placeOrder(OrderRequest orderRequest, String userId); // Create
 
     // List<OrderResponse> getAllOrders(); // Read All
 

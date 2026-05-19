@@ -1,6 +1,7 @@
 {
-    "java.debug.settings.onBuildFailureProceed": true,
-    "search.followSymlinks": false,
-    "search.useIgnoreFiles": true,
-    "git.autorefresh": false
+  "java.debug.settings.onBuildFailureProceed": true,
+  "search.followSymlinks": false,
+  "search.useIgnoreFiles": true,
+  "git.autorefresh": false,
+  "java.configuration.updateBuildConfiguration": "interactive"
 }

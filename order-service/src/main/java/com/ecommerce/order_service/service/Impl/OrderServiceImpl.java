@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import io.github.resilience4j.timelimiter.annotation.TimeLimiter;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import com.ecommerce.order_service.event.OrderPlacedEvent;
 
 @Service
 @RequiredArgsConstructor
@@ -34,73 +36,81 @@ public class OrderServiceImpl implements OrderService {
 
     private final OrderRepository orderRepository;
     private final OrderMapper orderMapper;
-    private final InventoryClient inventoryClient;
+    // private final InventoryClient inventoryClient;
+    private final RabbitTemplate rabbitTemplate;
 
     @Value("${order.enabled:true}")
     private boolean ordersEnabled;
 
-    public CompletableFuture<OrderResponse> fallbackMethod(OrderRequest orderRequest, String userId,
+    public OrderResponse fallbackMethod(OrderRequest orderRequest, String userId,
             Throwable throwable) {
-        return CompletableFuture.supplyAsync(() -> {
-            log.error("Error al procesar la orden: {}", throwable.getMessage());
-            throw new RuntimeException("El servicio de ordenes no esta disponible.");
-        });
+        log.error("Error al procesar la orden: {}", throwable.getMessage());
+        throw new RuntimeException("El servicio de ordenes no esta disponible.");
     }
 
     @Override
     @Transactional
-    @CircuitBreaker(name = "inventory", fallbackMethod = "fallbackMethod")
-    @Retry(name = "inventory")
-    @TimeLimiter(name="inventory")
-    public CompletableFuture<OrderResponse> placeOrder(OrderRequest orderRequest, String userId) {
-        return CompletableFuture.supplyAsync(() -> {
-            log.info("Colocando nueva orden...");
+    // @CircuitBreaker(name = "inventory", fallbackMethod = "fallbackMethod")
+    // @Retry(name = "inventory")
+    public OrderResponse placeOrder(OrderRequest orderRequest, String userId) {
+        log.info("Colocando nueva orden...");
 
-            if (!ordersEnabled) {
-                log.warn("ORDENES DESHABILITADAS: No se pueden crear nuevas ordenes.");
-                throw new RuntimeException("El servicio de ordenes no esta habilitado.");
-            }
+        if (!ordersEnabled) {
+            log.warn("ORDENES DESHABILITADAS: No se pueden crear nuevas ordenes.");
+            throw new RuntimeException("El servicio de ordenes no esta habilitado.");
+        }
 
-            // Mapeo manual de items para asegurar la lista
-            List<OrderLineItems> orderLineItems = orderRequest.getOrderLineItemsList()
-                    .stream()
-                    .map(orderMapper::toOrderLineItems)
-                    .toList();
+        // Mapeo manual de items para asegurar la lista
+        List<OrderLineItems> orderLineItems = orderRequest.getOrderLineItemsList()
+                .stream()
+                .map(orderMapper::toOrderLineItems)
+                .toList();
 
-            for (OrderLineItems orderLineItem : orderLineItems) {
-                String sku = orderLineItem.getSku();
-                Integer quantity = orderLineItem.getQuantity();
+        // for (OrderLineItems orderLineItem : orderLineItems) {
+        // String sku = orderLineItem.getSku();
+        // Integer quantity = orderLineItem.getQuantity();
 
-                try {
-                    // webClientBuilder.build().put()
-                    // .uri("http://localhost:8082/api/v1/inventory/reduce/" + sku,
-                    // uriBuilder -> uriBuilder
-                    // .queryParam("quantity", quantity)
-                    // .build())
-                    // .retrieve()
-                    // .bodyToMono(String.class)
-                    // .block();
-                    // esto es antes de las http interfaces, ayuda a la limpieza del codigo
+        // try {
+        // // webClientBuilder.build().put()
+        // // .uri("http://localhost:8082/api/v1/inventory/reduce/" + sku,
+        // // uriBuilder -> uriBuilder
+        // // .queryParam("quantity", quantity)
+        // // .build())
+        // // .retrieve()
+        // // .bodyToMono(String.class)
+        // // .block();
+        // // esto es antes de las http interfaces, ayuda a la limpieza del codigo
 
-                    inventoryClient.reduceStock(sku, quantity);
-                } catch (Exception e) {
-                    log.error("Error al procesar la orden: {}", e.getMessage());
-                    throw new IllegalArgumentException(
-                            "No se pudo procesar la orden: Stock insuficiente o producto no disponible");
-                }
-            }
+        // inventoryClient.reduceStock(sku, quantity);
+        // } catch (Exception e) {
+        // log.error("Error al procesar la orden: {}", e.getMessage());
+        // throw new IllegalArgumentException(
+        // "No se pudo procesar la orden: Stock insuficiente o producto no disponible");
+        // }
+        // }
 
-            Order order = new Order();
-            order.setUserId(userId);
-            order.setOrderNumber(UUID.randomUUID().toString());
-            order.setOrderLineItemsList(orderLineItems);
+        Order order = new Order();
+        order.setUserId(userId);
+        order.setOrderNumber(UUID.randomUUID().toString());
+        order.setOrderLineItemsList(orderLineItems);
 
-            // Guardamos y capturamos la entidad persistida
-            Order savedOrder = orderRepository.save(order);
-            log.info("Orden guardada con éxito. ID: {}", savedOrder.getId());
+        // Guardamos y capturamos la entidad persistida
+        Order savedOrder = orderRepository.save(order);
+        log.info("Orden guardada con éxito. ID: {}", savedOrder.getId());
 
-            return orderMapper.toOrderResponse(savedOrder);
-        });
+        List<OrderPlacedEvent.OrderItemEvent> orderItems = savedOrder.getOrderLineItemsList().stream()
+                .map(item -> new OrderPlacedEvent.OrderItemEvent(
+                        item.getSku(),
+                        item.getQuantity(),
+                        item.getPrice().toString()))
+                .toList();
+
+        OrderPlacedEvent event = new OrderPlacedEvent(savedOrder.getOrderNumber(), orderRequest.getEmail(), orderItems);
+
+        rabbitTemplate.convertAndSend("order-events", "order.placed", event);
+        log.info("Orden colocada a RabbitMQ con éxito. Número de orden: {}", savedOrder.getOrderNumber());
+
+        return orderMapper.toOrderResponse(savedOrder);
     }
 
     @Override
