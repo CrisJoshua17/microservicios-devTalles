@@ -3,5 +3,6 @@
   "search.followSymlinks": false,
   "search.useIgnoreFiles": true,
   "git.autorefresh": false,
-  "java.configuration.updateBuildConfiguration": "interactive"
+  "java.configuration.updateBuildConfiguration": "interactive",
+  "git.ignoreLimitWarning": true
 }
